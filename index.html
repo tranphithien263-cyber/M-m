@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>THIEN SYSTEM - PREMIUM</title>
+    <!-- Thư viện lấy mã thiết bị (Fingerprint) -->
+    <script src="https://cdn.jsdelivr.net/npm/@fingerprintjs/fingerprintjs@3/dist/fp.min.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        
+        /* Màn hình chính */
+        body {
+            background-color: #050505; color: #fff; min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            background-image: url('https://cdn.phototourl.com/anon/2026-12-13-b59226b9-46d0-418f-b83b-e4ea8e53ded9.gif');
+            background-size: cover; background-position: center; background-attachment: fixed;
+        }
+        body::before {
+            content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75); z-index: -1;
+        }
+
+        /* Màn hình chờ GIF */
+        #splash { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: flex; justify-content: center; align-items: center; z-index: 9999; transition: opacity 0.5s; }
+        #splash img { width: 80%; max-width: 400px; }
+
+        /* Form Đăng Nhập */
+        .container { background: rgba(10, 15, 12, 0.85); border: 1px solid #00ff88; border-radius: 20px; width: 100%; max-width: 400px; padding: 30px; box-shadow: 0 0 40px rgba(0, 255, 136, 0.2); backdrop-filter: blur(10px); }
+        .logo-text { font-size: 28px; font-weight: 900; color: #fff; text-transform: uppercase; text-align: center; text-shadow: 0 0 15px #00ff88; margin-bottom: 20px;}
+        .logo-text span { color: #00ff88; }
+        
+        input[type="text"] { width: 100%; padding: 15px; background: #000; border: 1px solid #333; color: #00ff88; border-radius: 8px; margin-bottom: 15px; text-align: center; font-weight: bold; text-transform: uppercase; outline: none; }
+        input[type="text"]:focus { border-color: #00ff88; box-shadow: 0 0 10px rgba(0,255,136,0.3); }
+        
+        .btn { width: 100%; padding: 15px; background: #00ff88; color: #000; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; text-transform: uppercase; font-size: 16px; }
+        .btn:hover { background: #00cc66; }
+        .error { color: #ff3333; font-size: 13px; margin-top: 10px; text-align: center; font-weight: bold; min-height: 15px; }
+
+        /* Phần Tool (Ẩn lúc đầu) */
+        #tool-box { display: none; }
+        .file-info { color: #00ff88; font-size: 12px; margin-bottom: 15px; text-align: center; font-weight: bold; word-break: break-all; }
+        .feature-btn { padding: 15px; background: #112217; border: 1px solid #00ff88; color: #fff; border-radius: 8px; font-weight: bold; text-align: left; cursor: pointer; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .feature-btn:hover { background: #1a3a2a; }
+        .feature-btn span { color: #00ff88; font-size: 12px; background: #003311; padding: 4px 8px; border-radius: 4px; }
+        
+        /* Hộp upload */
+        .upload-box { border: 2px dashed #333; border-radius: 12px; padding: 30px; text-align: center; cursor: pointer; margin-bottom: 20px; }
+        .upload-box:hover { border-color: #00ff88; background: rgba(0,255,136,0.05); }
+        
+        .btn-download { display: none; width: 100%; padding: 16px; background: linear-gradient(90deg, #00ff88, #00cc66); color: #000; border: none; border-radius: 10px; font-size: 16px; font-weight: 900; text-transform: uppercase; cursor: pointer; margin-top: 15px; text-align: center; text-decoration: none; }
+        
+        input[type="file"] { display: none; }
+    </style>
+</head>
+<body>
+
+<div id="splash"><img src="https://cdn.phototourl.com/anon/2026-12-13-365970ad-c8a7-40de-9fb6-d2e57c8254ab.gif"></div>
+
+<div class="container">
+    <!-- Màn hình Đăng nhập -->
+    <div id="login-box">
+        <div class="logo-text">THIEN <span>MOD</span></div>
+        <input type="text" id="keyInput" placeholder="NHẬP KEY BẢN QUYỀN...">
+        <button class="btn" onclick="checkKey()">XÁC THỰC KEY</button>
+        <div class="error" id="errorMsg"></div>
+    </div>
+
+    <!-- Màn hình Tool -->
+    <div id="tool-box">
+        <h3 style="text-align:center; margin-bottom:20px; color:#00ff88; text-transform:uppercase;">Make File Tool</h3>
+        
+        <div class="upload-box" onclick="document.getElementById('fileInput').click()">
+            <div style="font-size: 24px; color: #00ff88; margin-bottom: 10px;">☁</div>
+            <div>Chọn file .bin cần Make</div>
+        </div>
+        <input type="file" id="fileInput" onchange="handleFileSelect(event)">
+        <div class="file-info" id="fileInfo">Chưa có file</div>
+
+        <div class="feature-btn" onclick="patchFile('Aim Bụng')">
+            🎯 Aim Bụng (Dame 999) <span>PATCH</span>
+        </div>
+        
+        <a id="downloadBtn" class="btn-download">TẢI FILE ĐÃ PATCH</a>
+    </div>
+</div>
+
+<script>
+    // ĐÃ NHÉT SẴN LINK API CỦA MÀY
+    const API_URL = "https://nhien-api.onrender.com"; 
+    
+    let deviceFingerprint = null;
+    let currentKey = "";
+    let currentFileBuffer = null;
+    let currentFileName = "";
+    let checkInterval = null;
+
+    // 1. Lấy mã thiết bị
+    (async () => {
+        try {
+            const fpPromise = FingerprintJS.load();
+            const fp = await fpPromise;
+            const result = await fp.get();
+            deviceFingerprint = result.visitorId;
+        } catch (e) {
+            deviceFingerprint = "UNKNOWN_DEVICE_" + Math.random();
+        }
+    })();
+
+    // 2. Hàm check Key
+    async function checkKey() {
+        const keyInput = document.getElementById('keyInput').value.trim().toUpperCase();
+        const errorMsg = document.getElementById('errorMsg');
+        
+        if (!keyInput) return errorMsg.innerText = "Vui lòng nhập Key!";
+        if (!keyInput.startsWith("THIEN")) return errorMsg.innerText = "Key phải bắt đầu bằng THIEN!";
+        if (!deviceFingerprint) return errorMsg.innerText = "Đang lấy mã thiết bị, chờ xíu...";
+
+        errorMsg.innerText = "Đang kiểm tra...";
+        const btn = document.querySelector('#login-box .btn');
+        btn.innerText = "ĐANG XÁC THỰC...";
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(`${API_URL}/auth`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: keyInput, fingerprint: deviceFingerprint })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                currentKey = keyInput;
+                document.getElementById('login-box').style.display = 'none';
+                document.getElementById('tool-box').style.display = 'block';
+                
+                // Bắt đầu kiểm tra định kỳ
+                if (checkInterval) clearInterval(checkInterval);
+                checkInterval = setInterval(checkKeyStatus, 10000); 
+            } else {
+                errorMsg.innerText = data.message;
+            }
+        } catch (e) {
+            errorMsg.innerText = "Lỗi kết nối Server! Đợi 30s khởi động lại rồi thử.";
+        } finally {
+            btn.innerText = "XÁC THỰC KEY";
+            btn.disabled = false;
+        }
+    }
+
+    // 3. Kiểm tra hạn liên tục
+    async function checkKeyStatus() {
+        if (!currentKey) return;
+        try {
+            const res = await fetch(`${API_URL}/auth`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ key: currentKey, fingerprint: deviceFingerprint })
+            });
+            const data = await res.json();
+            
+            if (!data.success) {
+                clearInterval(checkInterval);
+                alert("⚠️ " + data.message);
+                document.getElementById('login-box').style.display = 'block';
+                document.getElementById('tool-box').style.display = 'none';
+                document.getElementById('errorMsg').innerText = data.message;
+                document.getElementById('keyInput').value = "";
+                currentKey = "";
+            }
+        } catch(e) {}
+    }
+
+    // 4. Xử lý File
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        currentFileName = file.name;
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            currentFileBuffer = e.target.result;
+            document.getElementById('fileInfo').innerText = `Đã nạp: ${file.name} (${(file.size/1024).toFixed(2)} KB)`;
+        };
+        reader.readAsArrayBuffer(file); 
+    }
+
+    // 5. Hàm Patch
+    function patchFile(featureName) {
+        if (!currentFileBuffer) return alert("Vui lòng chọn file .bin trước!");
+
+        const PATCH_ADDRESS = 0x7148;
+        const PATCH_HEX = "31 69 74 EB 07 91 5A BC 0A 57 66 BB 1E 21 48 BA 2A C2 CF 3B EE A3 42 40 E8 B1 17 3D E3 99 7F 3F 72 1C C7 3F 72 1C C7 3F 72 1C C7 3F 10 00 00 00 62 6F 6E 65 5F 48 65 61 64 00 00 00 00 00 00 00 23 AA A6 B8 B2 F7 1F A4";
+
+        try {
+            const fileBytes = new Uint8Array(currentFileBuffer);
+            const patchBytes = new Uint8Array(PATCH_HEX.replace(/\s+/g, '').match(/.{1,2}/g).map(byte => parseInt(byte, 16)));
+
+            if (PATCH_ADDRESS + patchBytes.length > fileBytes.length) {
+                return alert("Lỗi: Địa chỉ Patch vượt quá dung lượng file!");
+            }
+
+            for (let i = 0; i < patchBytes.length; i++) {
+                fileBytes[PATCH_ADDRESS + i] = patchBytes[i];
+            }
+
+            const patchedBlob = new Blob([fileBytes], { type: 'application/octet-stream' });
+            const downloadUrl = URL.createObjectURL(patchedBlob);
+            
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = currentFileName; 
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(downloadUrl);
+
+            alert("✅ PATCH THÀNH CÔNG! File đã được tải xuống.");
+        } catch (error) {
+            alert("❌ LỖI: " + error.message);
+        }
+    }
+
+    // Ẩn Splash
+    setTimeout(() => {
+        const splash = document.getElementById('splash');
+        splash.style.opacity = '0';
+        setTimeout(() => splash.style.display = 'none', 500);
+    }, 2000);
+</script>
+</body>
+</html>
